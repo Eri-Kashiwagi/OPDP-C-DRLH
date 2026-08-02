@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+.vscode/
+results/
+result/
+*.xlsx
+*.lp
+*.ilp
+*.log
+.DS_Store

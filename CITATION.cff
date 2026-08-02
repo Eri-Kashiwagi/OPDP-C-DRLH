@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the associated paper."
+title: "OPDP-C-DRLH"
+type: software
+authors:
+  - family-names: You
+    given-names: Jintao
+  - family-names: Chen
+    given-names: Zejian
+  - family-names: He
+    given-names: Yandong
+  - family-names: Wang
+    given-names: Jessica Yuan
+version: 1.0.0
+date-released: 2026-08-02
+repository-code: "https://github.com/Eri-Kashiwagi/OPDP-C-DRLH"
+preferred-citation:
+  type: article
+  title: "A Deep Reinforcement Learning-enhanced Hyperheuristic for the On-Demand Pickup and Delivery Problem with Collective Drones"
+  authors:
+    - family-names: You
+      given-names: Jintao
+    - family-names: Chen
+      given-names: Zejian
+    - family-names: He
+      given-names: Yandong
+    - family-names: Wang
+      given-names: Jessica Yuan
+  year: 2026
