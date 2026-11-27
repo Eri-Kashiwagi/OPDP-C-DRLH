@@ -1,7 +1,4 @@
-# -*- coding: utf-8 -*-
-# @Time     : 2025-01-03-15:41
-
-
+"""Drone, fleet, cost and physical parameters."""
 DEFAULT_DRONE_PARA = {
     "droneSpeed": 3600,
     "Gravity": 9.81,
@@ -15,14 +12,10 @@ class Parameters(object):
 
     def __init__(self):
 
-        """
-        Mathematical Model
-        """
-        # Cost related
         self.c_1 = 100.0
         self.c_2 = 1.0
+        self.transport_cost_alpha = 0.0
 
-        # Energy related
         self.Para_Gravity = DEFAULT_DRONE_PARA["Gravity"]
         self.Para_AirFluidDensity = DEFAULT_DRONE_PARA["AirFluidDensity"]
         self.Para_SpinningBlade = DEFAULT_DRONE_PARA["SpinningBlade"]
@@ -35,20 +28,15 @@ class Parameters(object):
         self.B = 0.03
         self.single_Q = 2
         self.total_Q = self.single_Q * self.numberEachGroup
-        # 货物需求缩放使用固定的基准编队规模，不能随实验中的 L 一起变化。
-        # 否则 L=2/4/6 对比时，订单重量本身也会被改掉，三组结果不再是同一个算例。
+
         self.demandScaleNumberEachGroup = 6
-        # 初始解统一用 L=2 构造，避免不同 L 实验从不同启发式起点出发。
-        # 主搜索和修复算子仍使用 numberEachGroup 作为当前实验的真实 L。
+
         self.initialSolutionL = 2
         self.w_drone = 2.0
         self.w_battery = 2.0
 
         self.fixed_cost = 1000
 
-        """
-        Alns Algorithm
-        """
         self.relatedness_w = {
             'distance': 9,
             'serveTime': 3,

@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-# @Time     : 2025-01-03-15:04
+"""Construct a drone instance from paired requests in a Li & Lim benchmark."""
 import math
 from copy import deepcopy
 
@@ -16,13 +15,11 @@ class Instance(object):
 
         self.para = para
 
-        # Customer related
         self.orderNum = 0
         self.vertexNum = 0
         self.orderList = list()
         self.graph = Graph(ins=self)
 
-        # Drone related
         self.droneNum = 0
         self.droneSpeed = 0
 
@@ -45,89 +42,12 @@ class Instance(object):
         benchmark_capacity = float(benchmark_capacity)
         if benchmark_capacity <= 0:
             return 1.0
-        # 固定用基准 L=6 计算货物缩放，不随当前 numberEachGroup 变化。
-        # 当前 numberEachGroup 只表示编队上限约束；如果同时改变需求缩放，
-        # L=2/4/6 实际上会变成三个不同需求规模的算例。
+
+        # Keep the reference group size fixed when varying the allowed collective size.
         scale_group = int(getattr(self.para, "demandScaleNumberEachGroup", self.para.numberEachGroup))
         scale_total_q = float(self.para.single_Q) * float(scale_group)
         return scale_total_q / benchmark_capacity
 
-    def read_data(self,
-                  filepath):
-
-        with open(filepath, 'r', encoding='utf-8') as f:
-            lines = f.readlines()
-
-            general_data = lines[1].split()
-            self.droneNum = self._resolve_total_drone_num(general_data[0])
-            self.orderNum = int(general_data[1])
-            self.droneSpeed = float(general_data[2])
-            self.para.Para_Gravity = float(general_data[3])
-            self.para.Para_AirFluidDensity = float(general_data[4])
-            self.para.Para_SpinningBlade = float(general_data[5])
-            self.para.Para_Rotor = float(general_data[6])
-            # self.para.droneMaxGroup = self.droneNum
-            self.vertexNum = 2 * self.orderNum + 2
-
-            for line in lines[3:3 + self.orderNum * 2 + 2]:
-
-                vertex_info = line.split()
-
-                cur_vertex_id = int(vertex_info[0])
-
-                # Depot
-                if cur_vertex_id == 0:
-                    cur_vertex = Vertex(vertex_id=cur_vertex_id,
-                                        x_coord=float(vertex_info[1]),
-                                        y_coord=float(vertex_info[2]),
-                                        ready_time=float(vertex_info[4]),
-                                        due_time=float(vertex_info[5])
-                                        )
-                    self.graph.vertexDict[cur_vertex_id] = cur_vertex
-
-                # Pickup
-                elif 1 <= cur_vertex_id <= self.orderNum:
-                    cur_vertex = Vertex(vertex_id=cur_vertex_id,
-                                        p_or_d='p',
-                                        x_coord=float(vertex_info[1]),
-                                        y_coord=float(vertex_info[2]),
-                                        demand=float(vertex_info[3]),
-                                        ready_time=float(vertex_info[4]),
-                                        due_time=float(vertex_info[5])
-                                        )
-                    self.graph.vertexDict[cur_vertex_id] = cur_vertex
-
-                # Delivery
-                elif self.orderNum < cur_vertex_id <= self.orderNum * 2:
-                    cur_vertex = Vertex(vertex_id=cur_vertex_id,
-                                        p_or_d='d',
-                                        x_coord=float(vertex_info[1]),
-                                        y_coord=float(vertex_info[2]),
-                                        demand=float(vertex_info[3]),
-                                        ready_time=float(vertex_info[4]),
-                                        due_time=float(vertex_info[5])
-                                        )
-                    self.graph.vertexDict[cur_vertex_id] = cur_vertex
-
-                # Depot
-                else:
-                    cur_vertex = Vertex(vertex_id=cur_vertex_id,
-                                        x_coord=float(vertex_info[1]),
-                                        y_coord=float(vertex_info[2]),
-                                        ready_time=float(vertex_info[4]),
-                                        due_time=float(vertex_info[5])
-                                        )
-                    self.graph.vertexDict[cur_vertex_id] = cur_vertex
-
-    def build_ins(self,
-                  filepath):
-
-        self.read_data(filepath=filepath)
-        self.calc_alpha()
-        self.graph.gen_pickup_delivery_order()
-        self.graph.calc_arcs()
-        self.para.total_Q = self.para.single_Q * self.para.numberEachGroup
-        self.para.droneMaxGroup = min(self.droneNum, self.orderNum)
 
     def calc_alpha(self):
 
@@ -140,17 +60,14 @@ class Instance(object):
                            filepath,
                            drone_para,
                            order_num):
-        """Read benchmark data and initialize instance."""
         self.orderNum = order_num
         max_load = -float('inf')
-        magnification = 7200 / 1236
 
         with open(filepath, 'r', encoding='utf-8') as f:
             lines = f.readlines()
 
-            if order_num > (len(lines) - 2) / 2:
-                print('order num is exceeds data limit!!!!')
-                exit()
+            if not 1 <= order_num <= (len(lines) - 2) // 2:
+                raise ValueError("Requested pair count is outside this benchmark's task count.")
 
             data_info = dict()
             order_info = dict()
@@ -169,13 +86,6 @@ class Instance(object):
             self.vertexNum = 2 * self.orderNum + 2
 
             for line in lines[1:]:
-                """
-                [task no, x, y, early time, due time, service time, pickup index, delivery index]
-                Task 0 specifies the coordinates of the depot. For pickup tasks, the PICKUP index is 0,
-                whereas the DELIVERY sibling gives the index of the corresponding delivery task.
-                For delivery tasks, the PICKUP index gives the index of the corresponding pickup task.
-                The value of travel time is equal to the value of distance.
-                """
                 line = line.split()
                 task_id = int(line[0])
                 data_info[task_id] = [int(line[1]), int(line[2]), int(line[3]), int(line[4]), int(line[5]),

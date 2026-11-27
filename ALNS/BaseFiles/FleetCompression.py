@@ -1,9 +1,8 @@
-# -*- coding: utf-8 -*-
+"""Reduce a route's collective size when its time, load and energy constraints permit."""
 from Ins.common import check_route_feasible1
 
 
 def compress_route_fleet(route, ins):
-    """Return a copy of route information with the smallest feasible fleet size."""
     cur_fleet = int(getattr(route, "fleetSize", 1) or 1)
     max_fleet = min(cur_fleet, int(ins.para.numberEachGroup))
     if max_fleet <= 1:
@@ -28,14 +27,12 @@ def compress_route_fleet(route, ins):
     if best_checked is None or best_fleet >= cur_fleet:
         return route, False
 
-    # 只压缩 fleet 并重算 route 信息；订单集合和 route_id 保持不变。
     best_checked.routeID = route.routeID
     best_checked.orderList = order_list
     return best_checked, True
 
 
 def compress_solution_fleets(sol, ins):
-    """Minimize fleetSize route by route without changing any route sequence."""
     changed = False
     for route_id, route in list(sol.routes.items()):
         compressed_route, route_changed = compress_route_fleet(route, ins)

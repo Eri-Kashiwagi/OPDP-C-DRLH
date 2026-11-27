@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-# @Time     : 2025-02-07-17:18
+"""Collective-route search neighborhoods."""
 from copy import deepcopy
 
 import numpy as np

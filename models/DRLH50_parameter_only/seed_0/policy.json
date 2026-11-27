@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "method": "DRLH50_parameter_only",
+  "control_mode": "parameter_only",
+  "observation_size": 7,
+  "action_sizes": [
+    10,
+    10
+  ],
+  "training_seed": 0,
+  "environment_steps": 602112,
+  "training_protocol": "paper",
+  "actor_sha256": "c7fe8994e6d3227a7e995fd6db088c004a76f25740c9a09a05afe2bdc8d008b4"
+}

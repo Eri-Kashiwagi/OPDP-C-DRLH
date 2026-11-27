@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "method": "DRLH10",
+  "control_mode": "full",
+  "observation_size": 7,
+  "action_sizes": [
+    6,
+    6,
+    10,
+    10
+  ],
+  "training_seed": 0,
+  "environment_steps": 602112,
+  "training_protocol": "paper",
+  "actor_sha256": "7251271144c773b5ed260fdf277e576b1824ef3a082bb9011291665316b23df3"
+}

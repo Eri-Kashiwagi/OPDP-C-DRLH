@@ -1,164 +1,114 @@
-# OPDP-C-DRLH
+# OPDP-C replication package
 
-This repository provides the implementation and pretrained policies associated with **A Deep Reinforcement Learning-enhanced Hyperheuristic for the On-Demand Pickup and Delivery Problem with Collective Drones**.
+This package supports *A Deep Reinforcement Learning-enhanced Hyperheuristic for the On-Demand Pickup and Delivery Problem with Collective Drones*. It includes training and search code, 120 benchmark files, four inference policies, and the nonconvex MIQCP formulation.
 
-The code solves the route based On-Demand Pickup and Delivery Problem with Collective Drones (OPDP-C). A fixed size collective serves paired pickup and delivery requests along a common route. Route construction accounts for pickup and delivery precedence, time windows, dynamic payload, fleet availability, collective size, and nonlinear aerodynamic energy consumption.
+## Getting started
 
-## Included methods
+Use a Python 3.10 environment and run the commands from the package root. To train DRLH50 with seed 0 and evaluate the resulting actor against ALNS and RANDOM, use the following commands.
 
-- **DRLH10**: PPO policy trained with 10 request instances.
-- **DRLH50**: PPO policy trained with 50 request instances and used as the primary policy for medium and large experiments.
-- **ALNS**: conventional adaptive operator selection baseline.
-- **RAND-ALNS**: baseline using uniformly randomized destroy and repair operator selection.
-- **Gurobi model**: optional small instance model under `GrbModel`. It requires a separate Gurobi installation and license.
-
-The DRLH controller observes seven search status features and jointly selects a destroy operator, repair operator, removal rate, and simulated annealing temperature. Collective size is enumerated during repair and checked together with route feasibility. The separate fleet neighborhood is disabled in the reported implementation.
-
-## Repository layout
-
-```text
-OPDP-C-DRLH/
-├── ALNS/                 ALNS core, solution classes, and neighborhood operators
-├── DR/                   Gymnasium environment and PPO controller interface
-├── GrbModel/             optional Gurobi formulation for small instances
-├── Ins/                  instance, graph, route parameter, and energy definitions
-├── Benchmarks/
-│   ├── pdp_100/
-│   ├── pdp_200/
-│   └── pdp_400/
-├── models/
-│   ├── DRLH10.zip
-│   └── DRLH50.zip
-├── docs/
-│   ├── ALGORITHM.md
-│   └── REPRODUCIBILITY.md
-├── experiment.py         experiment implementation
-└── run.py                command line entry point
+```sh
+python -m pip install -r requirements.txt
+python train.py --methods DRLH50
+python evaluate.py --orders 50 --methods DRLH50 ALNS RANDOM --models-dir runs/training --output runs/retrained_main50
 ```
 
-## Installation
+To evaluate all five methods immediately with the bundled actors, run `python evaluate.py`. The default covers 750 searches at 50 requests. For a smaller first run, `python evaluate.py --datasets lc101 --seeds 0 --output runs/lc101` evaluates all five methods on one instance with the full 1,400 iterations. `python evaluate.py --plan` checks the inputs and reports the task count.
 
-Python 3.10 is recommended. Create an isolated environment and install the dependencies from the repository root.
+To retrain the three 50-request actors and run the full comparison with those weights, use the following commands.
 
-```bash
-python -m venv .venv
+```sh
+python train.py --methods DRLH50 DRLH50_operator_only DRLH50_parameter_only
+python evaluate.py --orders 50 --models-dir runs/training --output runs/retrained_five50
 ```
 
-Linux or macOS:
+Per-seed JSON files contain the initial and final costs, final routes, feasibility checks and search wall time. The accompanying CSV files contain iteration numbers, actions, acceptance decisions, best and current costs, and elapsed time. The combined observations are written to `runs/evaluation/summary.csv`. Repeating a command resumes completed searches from its output directory.
 
-```bash
-source .venv/bin/activate
-pip install -r requirements.txt
+## Instances
+
+| Directory | Files | Use |
+| --- | ---: | --- |
+| `Benchmarks/pdp_200` | 60 | Draw one file uniformly per training episode. Use the first 50 request pairs for the three 50-request policies and the first ten for DRLH10. |
+| `Benchmarks/pdp_100` | 30 | Evaluate the first 5, 10, 20, 30 or 50 requests. |
+| `Benchmarks/pdp_400` | 30 | Evaluate the first 70, 80 or 100 requests. Sensitivity studies use 100. |
+
+The numbers in the pool names refer to benchmark tasks. Each request comprises a pickup and its linked delivery. Each test pool contains five files from each of the six LC, LR and LRC groups. The loader preserves request pairs, applies zero service times, and scales demands using a reference collective size of six and single-drone capacity of two. File hashes appear in `Benchmarks/manifest.json`.
+
+The data originate from H. Li and A. Lim, “A Metaheuristic for the Pickup and Delivery Problem with Time Windows,” *International Journal on Artificial Intelligence Tools* 12 (2003), 173–186. [Original article](https://doi.org/10.1142/S0218213003001186) · [SINTEF benchmark collection](https://www.sintef.no/projectweb/top/pdptw/li-lim-benchmark/)
+
+## Training and inference
+
+```sh
+python train.py
+python train.py --methods DRLH50_operator_only DRLH50_parameter_only DRLH10 --seeds 0
 ```
 
-Windows PowerShell:
+The default trains DRLH50 using seed 0. The second command completes the other three policies with the same training seed. `--seeds` accepts a list for independent training runs. Each policy uses 12 environments, 1,000 search iterations per episode and a nominal target of 600,000 environment steps. Rollouts contain 512 steps per environment, giving 98 full rollouts and 602,112 steps. A new global best yields a reward of five. Other transitions yield zero.
 
-```powershell
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+PPO trains and evaluates on CPU. It uses two 64-unit tanh layers per actor and critic, batch size 512, four optimization epochs, learning rate 0.0002, discount factor 0.995, GAE parameter 0.97, clipping parameter 0.1, value coefficient 0.5 and entropy coefficient 0.03.
+
+| Method | Destroy and repair operators | Removal rate and temperature |
+| --- | --- | --- |
+| DRLH50, DRLH10 | Sample from PPO | Sample from PPO |
+| DRLH50_operator_only | Sample from PPO | Independently uniform over discrete levels |
+| DRLH50_parameter_only | Independently uniform over operators | Sample from PPO |
+| RANDOM | Independently uniform over operators | Independently uniform over discrete levels |
+| ALNS | Adaptive roulette selection | Continuous uniform removal rate and linear cooling |
+
+The full action has six destroy operators, six repair operators, ten removal-rate levels from 0.02 to 0.10, and ten temperature levels from 0.1 to 2.0. Policy inference samples actions from the learned categorical distributions. All methods use matched search seeds 0–4 and seven blocks of 200 iterations. Repair samples up to eight pickup and eight subsequent delivery positions and tests collective sizes at each candidate insertion.
+
+The supplied DRLH10 policy and both ablation policies use the final checkpoints from the study. The DRLH50 policy comes from a seed-0 repeat that reproduced the recorded training returns. All four policies are ready for evaluation. [Model inventory](models/README.md)
+
+```sh
+python evaluate.py --orders 5 10 --output runs/small
+python evaluate.py --orders 20 30 70 80 100 --output runs/transfer
+python evaluate.py --orders 50 --models-dir runs/training --output runs/retrained
 ```
 
-The pretrained policies were saved with Stable Baselines3 2.9.0 and Gymnasium 1.3.0. Gurobi is optional and is imported only when `--gurobi` is supplied.
+By default, evaluation looks for the named policy and training seed in `models/`, then in `runs/training/`. Use `--models-dir` to select all learned policies from a specific training run. Training outputs comprise six numerical actor arrays, their checksum, the training seed and step count, and a CSV of mean returns over the latest 100 completed episodes.
 
-## Quick start
+For a short installation check, the following commands train and use a policy over 32 transitions in two environments.
 
-Run DRLH50 on the first 10 requests of `lc101`:
-
-```bash
-python run.py --model DRLH50 --orders 10
+```sh
+python train.py --short-check --seeds 11
+python evaluate.py --methods DRLH50 --models-dir runs/training_check --training-seed 11 --allow-short-training --datasets lr101 --seeds 3 --blocks 1 --iterations-per-block 4 --output runs/evaluation_check
 ```
 
-Run DRLH10 on the same instance:
+## Sensitivity studies
 
-```bash
-python run.py --model DRLH10 --orders 10
+```sh
+python sensitivity.py --plan
+python sensitivity.py
 ```
 
-Compare DRLH50, ALNS, and RAND-ALNS:
+Choose individual studies with `--studies`. Each comparison uses DRLH50 and the 30 instances in the 400-task test pool.
 
-```bash
-python run.py --method all --model DRLH50 --orders 20 --datasets lc101
+| Option | Levels and protocol |
+| --- | --- |
+| `deployment` | Fixed deployment cost 50, 100, 200. |
+| `transport` | Distance cost per route, an equal mixture, or distance cost per drone. For a collective of size y_c, the cost of traversing arc (i, j) is [1 − β + β y_c] c_ij, with β equal to 0, 0.5 or 1. |
+| `battery` | 0.025, 0.030 and 0.035 kWh. Each larger capacity inherits the preceding feasible routes for the same instance and seed. |
+| `payload` | Demand multipliers 1, 1.5, 2 and 2.5. Search uses the 50-drone setting. The paper evaluates each raw best set of routes with 100 available drones. The output retains both fleet settings. |
+| `distance` | Pickup-to-delivery distance multipliers 1, 1.1, 1.2 and 1.3. Each delivery moves along its pickup–delivery line. Its deadline increases by the added direct travel time. |
+| `collective` | Maximum collective size through four. Start at one for the 19 instances passing the single-drone payload screen and at two for the other 11. Each level inherits the same instance and seed’s preceding feasible routes. |
+
+The search budget is 1,400 additional iterations per level. For battery and collective size, a feasibility archive keeps the inherited solution and any better feasible candidate. The other studies start each parameter level independently.
+
+## Exact small-instance model
+
+The `exact/` directory and `solve_exact.py` implement the nonconvex MIQCP used in the small-scale comparison. The defaults are 30 instances at each of 5 and 10 requests, a 3,600-second limit per instance, seed 0 and Gurobi’s NonConvex setting of 2. Time propagation uses a Big-M of 7,200. Load and energy propagation use separate arc-specific bounds. The solver reports incumbent, bound, relative MIP gap and runtime. The published models require a Gurobi license that supports their size.
+
+```sh
+python -m pip install -r requirements-gurobi.txt
+python solve_exact.py --orders 1 --datasets lc101 --time-limit 20 --output runs/exact_check
+python solve_exact.py
 ```
 
-Results are written to `results/` unless another directory is supplied with `--output`.
+The one-request installation check solves the same formulation to 135.0982. The bounds-only command calculates the arc-bound ranges for all 60 study instances with NumPy.
 
-## Common options
-
-```text
---model DRLH10|DRLH50
---method drlh|alns|rand-alns|all
---orders N [N ...]
---benchmark pdp_100|pdp_200|pdp_400
---datasets INSTANCE [INSTANCE ...]
---paper-datasets
---all-datasets
---collective-limit L
---seeds SEED [SEED ...]
---epochs 7
---iterations 200
---time-limit 3600
---output PATH
---no-records
---quiet
+```sh
+python solve_exact.py --bounds-only --output runs/bounds
 ```
 
-`--paper-datasets` selects the 30 instances used in the paper. `--all-datasets` uses every file in the selected benchmark directory. When neither is supplied, the default test is `lc101` from `pdp_100` so that the first run remains manageable.
+## Software license
 
-## Paper experiment examples
-
-Small scale comparison with DRLH10:
-
-```bash
-python run.py --method all --model DRLH10 --orders 5 10 --benchmark pdp_100 --paper-datasets
-```
-
-Medium scale comparison with DRLH50:
-
-```bash
-python run.py --method all --model DRLH50 --orders 20 30 50 --benchmark pdp_100 --paper-datasets
-```
-
-Large scale comparison with DRLH50:
-
-```bash
-python run.py --method all --model DRLH50 --orders 70 80 100 --benchmark pdp_400 --paper-datasets
-```
-
-The reported search budget is seven epochs of 200 iterations. The examples retain this default. Full experiments can take considerable CPU time.
-
-## Training
-
-The bundled policies can be used directly. To train a new 10 request policy:
-
-```bash
-python run.py --stage train --train-order 10 --train-benchmark pdp_400 --total-timesteps 600000 --output results/train10
-```
-
-To train and immediately evaluate a new 50 request policy:
-
-```bash
-python run.py --stage all --train-order 50 --orders 50 --benchmark pdp_100 --paper-datasets --output results/train50
-```
-
-Newly trained models are saved under the selected output directory and do not overwrite the bundled policies unless `--output-model` explicitly points to one of them.
-
-## Data and model provenance
-
-See [DATASETS.md](DATASETS.md) for benchmark attribution and [MODEL_CARD.md](MODEL_CARD.md) for model metadata and SHA256 checksums. The implementation follows the PPO based DR-ALNS control architecture and extends it with the OPDP-C route representation, problem specific operators, collective size reconstruction, and integrated feasibility evaluation.
-
-## Reproducibility notes
-
-- Run commands from the repository root.
-- The default random seed is 0.
-- CPU execution is used when loading pretrained policies to keep runs portable.
-- Individual iteration records are stored as Excel workbooks. Use `--no-records` to retain only summary output.
-- The default maximum collective size is 4 and the common initial solution uses a collective limit of 2.
-- Exact Gurobi results require a compatible `gurobipy` installation and a valid license.
-
-## License
-
-The software is released under the MIT License; see [LICENSE](LICENSE). The benchmark files retain their original attribution, and users should independently confirm any conditions that apply to redistribution or downstream use of those data.
-
-## Citation
-
-The manuscript is currently under submission. Citation metadata is provided in `CITATION.cff` and should be updated with the journal, volume, pages, and DOI after publication.
+The MIT notice accompanying the OPDP-C software is reproduced in `LICENSE`. The Li & Lim attribution above applies to the benchmark instances. Gurobi is supplied separately under its own license. [Software license](LICENSE)

@@ -1,7 +1,4 @@
-# -*- coding: utf-8 -*-
-# @Time     : 2025-01-03-16:04
-
-
+"""Location, demand and time window of a service or depot vertex."""
 class Vertex(object):
 
     def __init__(self,

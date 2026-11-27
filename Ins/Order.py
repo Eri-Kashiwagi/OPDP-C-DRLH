@@ -1,7 +1,4 @@
-# -*- coding: utf-8 -*-
-# @Time     : 2025-01-03-16:17
-
-
+"""Paired pickup and delivery vertices of a request."""
 class Order(object):
 
     def __init__(self,
